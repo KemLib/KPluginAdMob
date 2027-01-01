@@ -4,6 +4,7 @@ using KTool.Cron;
 using KTool.Init;
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace KPlugin.AdMob
 {
@@ -28,20 +29,13 @@ namespace KPlugin.AdMob
         private int attemptLoad;
         private BannerView adObject;
         private InitTrackingSource initTrackingSource;
+        private CronObject cronWaitReady,
+            cronRetryLoad;
 
         public event Action OnAdImpressionRecorded;
 
 
-        public string AdId
-        {
-            get
-            {
-                AdMobSettingAdId settingAdId = AdMobSetting.Instance.Ad_Get(AdMobAdType.Banner, indexAd);
-                if (settingAdId != null)
-                    return settingAdId.AdID;
-                return string.Empty;
-            }
-        }
+        public string AdId => AdMobSetting.GetAdId(AdMobAdType.Banner, indexAd);
         public override bool IsAutoReload
         {
             get => true;
@@ -50,6 +44,7 @@ namespace KPlugin.AdMob
 
             }
         }
+        public override bool IsReady => base.IsReady && Ad_IsNativeAlive();
         public override KTool.Advertisement.AdPosition PositionType
         {
             get => base.PositionType;
@@ -78,8 +73,17 @@ namespace KPlugin.AdMob
         #endregion
 
         #region Methods Unity
+        private void OnEnable()
+        {
+            SceneManager.sceneLoaded += Ad_OnSceneLoaded;
+        }
+        private void OnDisable()
+        {
+            SceneManager.sceneLoaded -= Ad_OnSceneLoaded;
+        }
         private void OnDestroy()
         {
+            SceneManager.sceneLoaded -= Ad_OnSceneLoaded;
             if (instance != null && instance.GetEntityId() == GetEntityId())
                 instance = null;
             Destroy();
@@ -135,7 +139,9 @@ namespace KPlugin.AdMob
             //
             if (isCreated)
             {
-                if (!IsAutoReload)
+                if (!Ad_IsNativeAlive())
+                    Ad_RecreateIfNativeLost();
+                else if (!IsLoaded)
                     Ad_Load_Begin();
             }
             else
@@ -149,6 +155,7 @@ namespace KPlugin.AdMob
                 return;
             //
             IsDestroy = true;
+            Ad_CancelCron();
             Ad_Destroy();
             PushEvent_Destroy();
         }
@@ -159,14 +166,16 @@ namespace KPlugin.AdMob
                 error = ERROR_SHOW_FAIL_AD_IS_SHOWED;
                 return false;
             }
-            if (!IsReady)
+            if (!Ad_IsNativeAlive())
+                Ad_RecreateIfNativeLost();
+            if (!IsReady || adObject == null)
             {
                 error = ERROR_SHOW_FAIL_AD_NOT_READY;
                 return false;
             }
             //
             IsShow = true;
-            adObject.Show();
+            Ad_NativeShow();
             PushEvent_Displayed(true);
             //
             error = null;
@@ -178,7 +187,7 @@ namespace KPlugin.AdMob
                 return false;
             //
             IsShow = false;
-            adObject.Hide();
+            Ad_NativeHide();
             PushEvent_Hidden();
             //
             return true;
@@ -188,6 +197,8 @@ namespace KPlugin.AdMob
         #region Ad Event
         private void Ad_EventRegister()
         {
+            if (adObject == null)
+                return;
             adObject.OnBannerAdLoaded += Ad_OnLoaded;
             adObject.OnBannerAdLoadFailed += Ad_OnLoadFailed;
             adObject.OnAdFullScreenContentOpened += Ad_OnFullScreenContentOpened;
@@ -198,6 +209,8 @@ namespace KPlugin.AdMob
         }
         private void Ad_EventUnRegister()
         {
+            if (adObject == null)
+                return;
             adObject.OnBannerAdLoaded -= Ad_OnLoaded;
             adObject.OnBannerAdLoadFailed -= Ad_OnLoadFailed;
             adObject.OnAdFullScreenContentOpened -= Ad_OnFullScreenContentOpened;
@@ -209,16 +222,29 @@ namespace KPlugin.AdMob
         #endregion
 
         #region Ad
+        private void Ad_CancelCron()
+        {
+            if (cronWaitReady != null)
+            {
+                cronWaitReady.Cancel();
+                cronWaitReady = null;
+            }
+            if (cronRetryLoad != null)
+            {
+                cronRetryLoad.Cancel();
+                cronRetryLoad = null;
+            }
+        }
         private void Ad_Destroy()
         {
-            if (!isCreated)
+            if (!isCreated && adObject == null)
                 return;
             //
             if (IsLoaded)
             {
                 if (IsShow)
                 {
-                    adObject.Hide();
+                    Ad_NativeHide();
                     IsShow = false;
                     //
                     PushEvent_Hidden();
@@ -226,13 +252,10 @@ namespace KPlugin.AdMob
                 IsLoaded = false;
             }
             //
-            if (adObject != null)
-            {
-                Ad_EventUnRegister();
-                adObject.Destroy();
-                adObject = null;
-            }
+            Ad_ReleaseNative();
             isCreated = false;
+            isCreating = false;
+            isLoading = false;
         }
         private void Ad_Create_Begin()
         {
@@ -240,30 +263,37 @@ namespace KPlugin.AdMob
                 return;
             isCreating = true;
             //
-            if (adObject != null)
-            {
-                Ad_EventUnRegister();
-                adObject.Destroy();
-                adObject = null;
-            }
+            Ad_ReleaseNative();
             //
-            if (AdMobManager.IsReady())
+            if (AdMobManager.IsReady() || AdMobManager.IsInitFinished())
             {
                 Ad_Create();
             }
             else
             {
-                CronObject.Create()
-                    .Add(ConditionDelegate.Create(AdMobManager.IsReady))
-                    .Add(CallbackAction.Create(Ad_Create))
-                    .Run();
+                cronWaitReady = CronObject.Create()
+                    .Add(ConditionDelegate.Create(Ad_CanContinueAfterInit))
+                    .Add(CallbackAction.Create(Ad_Create));
+                cronWaitReady.Run();
             }
+        }
+        private bool Ad_CanContinueAfterInit()
+        {
+            return AdMobManager.IsReady() || AdMobManager.IsInitFinished();
         }
         private void Ad_Create()
         {
+            cronWaitReady = null;
             if (IsDestroy)
             {
                 isCreating = false;
+                return;
+            }
+            if (!AdMobManager.IsReady())
+            {
+                isCreating = false;
+                isLoading = false;
+                PushEvent_Loaded(false);
                 return;
             }
             //
@@ -288,15 +318,16 @@ namespace KPlugin.AdMob
             }
             else
             {
-                CronObject.Create()
+                cronRetryLoad = CronObject.Create()
                     .Add(ConditionReadTime.Create(delay))
-                    .Add(CallbackAction.Create(Ad_Load))
-                    .Run();
+                    .Add(CallbackAction.Create(Ad_Load));
+                cronRetryLoad.Run();
             }
         }
         private void Ad_Load()
         {
-            if (IsDestroy)
+            cronRetryLoad = null;
+            if (IsDestroy || adObject == null)
             {
                 isLoading = false;
             }
@@ -306,8 +337,96 @@ namespace KPlugin.AdMob
                 adObject.LoadAd(adRequest);
             }
         }
+        private void Ad_OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            Ad_RecreateIfNativeLost();
+        }
+        private bool Ad_IsNativeAlive()
+        {
+            if (adObject == null)
+                return false;
+#if UNITY_EDITOR
+            try
+            {
+                adObject.GetHeightInPixels();
+                return true;
+            }
+            catch (MissingReferenceException)
+            {
+                return false;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+#else
+            return true;
+#endif
+        }
+        private void Ad_RecreateIfNativeLost()
+        {
+            if (IsDestroy || !isInit || !isCreated)
+                return;
+            if (Ad_IsNativeAlive())
+                return;
+            //
+            bool wasShow = IsShow;
+            Ad_ReleaseNative();
+            IsLoaded = false;
+            isCreated = false;
+            isCreating = false;
+            isLoading = false;
+            IsShow = wasShow;
+            Ad_Create_Begin();
+        }
+        private void Ad_ReleaseNative()
+        {
+            if (adObject == null)
+                return;
+            //
+            Ad_EventUnRegister();
+            try
+            {
+                adObject.Destroy();
+            }
+            catch (MissingReferenceException)
+            {
+            }
+            adObject = null;
+        }
+        private void Ad_NativeShow()
+        {
+            if (adObject == null)
+                return;
+            try
+            {
+                adObject.Show();
+            }
+            catch (MissingReferenceException)
+            {
+            }
+        }
+        private void Ad_NativeHide()
+        {
+            if (adObject == null)
+                return;
+            try
+            {
+                adObject.Hide();
+            }
+            catch (MissingReferenceException)
+            {
+            }
+        }
         private void Ad_OnLoaded()
         {
+            Utility.ExecuteOnMainThread(Ad_OnLoaded_MainThread);
+        }
+        private void Ad_OnLoaded_MainThread()
+        {
+            if (this == null)
+                return;
+            //
             isLoading = false;
             if (IsDestroy)
                 return;
@@ -316,13 +435,22 @@ namespace KPlugin.AdMob
             attemptLoad = 0;
             PushEvent_Loaded(true);
             //
-            if (!IsShow)
-            {
-                adObject.Hide();
-            }
+            if (adObject == null)
+                return;
+            if (IsShow)
+                Ad_NativeShow();
+            else
+                Ad_NativeHide();
         }
         private void Ad_OnLoadFailed(LoadAdError error)
         {
+            Utility.ExecuteOnMainThread(() => Ad_OnLoadFailed_MainThread(error));
+        }
+        private void Ad_OnLoadFailed_MainThread(LoadAdError error)
+        {
+            if (this == null)
+                return;
+            //
             isLoading = false;
             if (IsDestroy)
                 return;
@@ -336,19 +464,41 @@ namespace KPlugin.AdMob
         }
         private void Ad_OnFullScreenContentOpened()
         {
+            Utility.ExecuteOnMainThread(Ad_OnFullScreenContentOpened_MainThread);
+        }
+        private void Ad_OnFullScreenContentOpened_MainThread()
+        {
+            if (this == null)
+                return;
             PushEvent_Expanded(true);
         }
         private void Ad_OnFullScreenContentClosed()
         {
+            Utility.ExecuteOnMainThread(Ad_OnFullScreenContentClosed_MainThread);
+        }
+        private void Ad_OnFullScreenContentClosed_MainThread()
+        {
+            if (this == null)
+                return;
             PushEvent_Expanded(false);
         }
         private void Ad_OnClicked()
         {
+            Utility.ExecuteOnMainThread(Ad_OnClicked_MainThread);
+        }
+        private void Ad_OnClicked_MainThread()
+        {
+            if (this == null)
+                return;
             PushEvent_Clicked();
         }
         private void Ad_OnPaid(AdValue adValue)
         {
-            if (adValue == null)
+            Utility.ExecuteOnMainThread(() => Ad_OnPaid_MainThread(adValue));
+        }
+        private void Ad_OnPaid_MainThread(AdValue adValue)
+        {
+            if (this == null || adValue == null)
                 return;
             //
             AdRevenuePaid revenuePaid = new AdRevenuePaid(
@@ -365,6 +515,12 @@ namespace KPlugin.AdMob
         }
         private void Ad_OnImpressionRecorded()
         {
+            Utility.ExecuteOnMainThread(Ad_OnImpressionRecorded_MainThread);
+        }
+        private void Ad_OnImpressionRecorded_MainThread()
+        {
+            if (this == null)
+                return;
             OnAdImpressionRecorded?.Invoke();
         }
         #endregion

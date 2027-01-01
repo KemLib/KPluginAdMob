@@ -33,38 +33,44 @@ namespace KPlugin.AdMob
         #endregion
 
         #region Method
-
+        public static string GetAdId(AdMobAdType adType, int index)
+        {
+            AdMobSetting setting = Instance;
+            if (setting == null)
+                return string.Empty;
+            //
+            AdMobSettingAdId settingAdId = setting.Ad_Get(adType, index);
+            if (settingAdId == null)
+                return string.Empty;
+            return settingAdId.AdID ?? string.Empty;
+        }
         #endregion
 
         #region Ad
         public int Ad_Count(AdMobAdType adType)
         {
-            switch (adType)
-            {
-                case AdMobAdType.AppOpen:
-                    return appOpenIds.Length;
-                case AdMobAdType.Banner:
-                    return bannerIds.Length;
-                case AdMobAdType.Interstitial:
-                    return interstitialIds.Length;
-                case AdMobAdType.Rewarded:
-                    return rewardedIds.Length;
-                default:
-                    return 0;
-            }
+            AdMobSettingAdId[] ids = Ad_GetArray(adType);
+            return ids == null ? 0 : ids.Length;
         }
         public AdMobSettingAdId Ad_Get(AdMobAdType adType, int index)
+        {
+            AdMobSettingAdId[] ids = Ad_GetArray(adType);
+            if (ids == null || index < 0 || index >= ids.Length)
+                return null;
+            return ids[index];
+        }
+        private AdMobSettingAdId[] Ad_GetArray(AdMobAdType adType)
         {
             switch (adType)
             {
                 case AdMobAdType.AppOpen:
-                    return appOpenIds[index];
+                    return appOpenIds;
                 case AdMobAdType.Banner:
-                    return bannerIds[index];
+                    return bannerIds;
                 case AdMobAdType.Interstitial:
-                    return interstitialIds[index];
+                    return interstitialIds;
                 case AdMobAdType.Rewarded:
-                    return rewardedIds[index];
+                    return rewardedIds;
                 default:
                     return null;
             }

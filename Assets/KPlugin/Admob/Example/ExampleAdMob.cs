@@ -27,6 +27,9 @@ namespace KPlugin.AdMob.Example
         #region Methods
         private void Init()
         {
+            if (panelLog == null || panelAdAppOpen == null || panelAdBanner == null || panelAdInterstitial == null || panelAdRewarded == null)
+                return;
+            //
             panelLog.Init();
             panelAdAppOpen.Init(panelLog);
             panelAdBanner.Init(panelLog);
@@ -40,38 +43,46 @@ namespace KPlugin.AdMob.Example
         #region Ui Event
         public void OnClick_AppOpen()
         {
+            if (panelAdAppOpen == null)
+                return;
             panelAdAppOpen.Show();
-            panelAdBanner.Hide();
-            panelAdInterstitial.Hide();
-            panelAdRewarded.Hide();
+            panelAdBanner?.Hide();
+            panelAdInterstitial?.Hide();
+            panelAdRewarded?.Hide();
         }
         public void OnClick_Banner()
         {
-            panelAdAppOpen.Hide();
+            if (panelAdBanner == null)
+                return;
+            panelAdAppOpen?.Hide();
             panelAdBanner.Show();
-            panelAdInterstitial.Hide();
-            panelAdRewarded.Hide();
+            panelAdInterstitial?.Hide();
+            panelAdRewarded?.Hide();
         }
         public void OnClick_Interstitial()
         {
-            panelAdAppOpen.Hide();
-            panelAdBanner.Hide();
+            if (panelAdInterstitial == null)
+                return;
+            panelAdAppOpen?.Hide();
+            panelAdBanner?.Hide();
             panelAdInterstitial.Show();
-            panelAdRewarded.Hide();
+            panelAdRewarded?.Hide();
         }
         public void OnClick_Rewarded()
         {
-            panelAdAppOpen.Hide();
-            panelAdBanner.Hide();
-            panelAdInterstitial.Hide();
+            if (panelAdRewarded == null)
+                return;
+            panelAdAppOpen?.Hide();
+            panelAdBanner?.Hide();
+            panelAdInterstitial?.Hide();
             panelAdRewarded.Show();
         }
         public void OnClick_RewardedInterstitial()
         {
-            panelAdAppOpen.Hide();
-            panelAdBanner.Hide();
-            panelAdInterstitial.Hide();
-            panelAdRewarded.Hide();
+            panelAdAppOpen?.Hide();
+            panelAdBanner?.Hide();
+            panelAdInterstitial?.Hide();
+            panelAdRewarded?.Hide();
         }
         #endregion
     }

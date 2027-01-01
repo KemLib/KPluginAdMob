@@ -21,9 +21,15 @@ namespace KPlugin.AdMob
                     return iosId;
                 return string.Empty;
 #elif UNITY_ANDROID
-                return androidId;
+                return androidId ?? string.Empty;
 #elif UNITY_IOS
-                return iosId;
+                return iosId ?? string.Empty;
+#else
+                if (!string.IsNullOrEmpty(androidId))
+                    return androidId;
+                if (!string.IsNullOrEmpty(iosId))
+                    return iosId;
+                return string.Empty;
 #endif
             }
         }

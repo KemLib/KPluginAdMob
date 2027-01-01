@@ -1,5 +1,4 @@
 using GoogleMobileAds.Api;
-using GoogleMobileAds.Common;
 using GoogleMobileAds.Ump.Api;
 using KTool.Attribute;
 using KTool.Init;
@@ -41,10 +40,12 @@ namespace KPlugin.AdMob
 
         private bool isInit,
             isIniting,
+            isInitFailed,
             isConsent;
         private InitTrackingSource initTracking;
 
         public bool IsInit => isInit;
+        public bool IsInitFailed => isInitFailed;
         private bool CanRequestAds => ConsentInformation.CanRequestAds();
         #endregion
 
@@ -72,13 +73,17 @@ namespace KPlugin.AdMob
                     return IInitTracking.Success;
                 if (Instance.initTracking != null)
                     return Instance.initTracking;
-                return IInitTracking.Success;
+                if (Instance.isInitFailed)
+                    return IInitTracking.Fail;
+                return Instance.AdMob_Init();
             }
             //
             if (isInit)
                 return IInitTracking.Success;
             if (initTracking != null)
                 return initTracking;
+            if (isInitFailed)
+                return IInitTracking.Fail;
             return AdMob_Init();
         }
 
@@ -93,33 +98,48 @@ namespace KPlugin.AdMob
         {
             return Instance != null && Instance.IsInit;
         }
+        public static bool IsInitFinished()
+        {
+            return Instance != null && (Instance.isInit || Instance.isInitFailed);
+        }
         private IInitTracking AdMob_Init()
         {
             if (isInit)
                 return IInitTracking.Success;
             if ((isIniting || isConsent) && initTracking != null)
                 return initTracking;
+            if (isInitFailed)
+                return IInitTracking.Fail;
             //
             initTracking = new InitTrackingSource(initIndispensable);
             MobileAds.SetiOSAppPauseOnBackground(true);
             AdMob_RequestTestDevice();
-            //
-            if (CanRequestAds)
-            {
-                isIniting = true;
-                MobileAds.Initialize(AdMob_OnInitComplete);
-            }
             // Ensures that privacy and consent information is up to date.
             Consent_Init();
             return initTracking;
         }
         private void AdMob_OnInitComplete(InitializationStatus initStatus)
         {
+            Utility.ExecuteOnMainThread(() => AdMob_OnInitComplete_MainThread(initStatus));
+        }
+        private void AdMob_OnInitComplete_MainThread(InitializationStatus initStatus)
+        {
+            if (this == null)
+                return;
+            //
+            isIniting = false;
             if (initStatus == null)
+            {
                 Debug.LogError(ERROR_GOOGLE_MOBILE_ADS_INIT_FAIL);
+                isInitFailed = true;
+                if (initTracking != null)
+                    initTracking.CompleteFail(ERROR_GOOGLE_MOBILE_ADS_INIT_FAIL);
+                initTracking = null;
+                return;
+            }
             //
             isInit = true;
-            isIniting = false;
+            isInitFailed = false;
             if (initTracking != null)
                 initTracking.CompleteSuccess();
             initTracking = null;
@@ -158,7 +178,12 @@ namespace KPlugin.AdMob
         }
         private void Consent_InfoUpdated(FormError consentError)
         {
-            MobileAdsEventExecutor.ExecuteInUpdate(() => { });
+            Utility.ExecuteOnMainThread(() => Consent_InfoUpdated_MainThread(consentError));
+        }
+        private void Consent_InfoUpdated_MainThread(FormError consentError)
+        {
+            if (this == null)
+                return;
             //
             if (consentError == null)
             {
@@ -182,7 +207,12 @@ namespace KPlugin.AdMob
         }
         private void Consent_OnDismissed(FormError formError)
         {
-            MobileAdsEventExecutor.ExecuteInUpdate(() => { });
+            Utility.ExecuteOnMainThread(() => Consent_OnDismissed_MainThread(formError));
+        }
+        private void Consent_OnDismissed_MainThread(FormError formError)
+        {
+            if (this == null)
+                return;
             //
             if (formError == null)
             {
@@ -219,8 +249,9 @@ namespace KPlugin.AdMob
             }
             else
             {
+                isInitFailed = true;
                 if (initTracking != null)
-                    initTracking.CompleteFail();
+                    initTracking.CompleteFail(string.IsNullOrEmpty(error) ? message : error);
                 initTracking = null;
             }
         }

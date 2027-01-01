@@ -1,4 +1,6 @@
+using GoogleMobileAds.Common;
 using KTool.Advertisement;
+using System;
 using UnityEngine;
 
 namespace KPlugin.AdMob
@@ -20,6 +22,13 @@ namespace KPlugin.AdMob
         #endregion
 
         #region Method
+        public static void ExecuteOnMainThread(Action action)
+        {
+            if (action == null)
+                return;
+            //
+            MobileAdsEventExecutor.ExecuteInUpdate(() => action());
+        }
         public static Vector2 Unity_GetScreen()
         {
             return new Vector2(Screen.width, Screen.height);
@@ -55,6 +64,7 @@ namespace KPlugin.AdMob
                 case AdSize.Medium:
                     return GoogleMobileAds.Api.AdSize.IABBanner;
                 case AdSize.FullSize:
+                case AdSize.Leaderboard:
                     return GoogleMobileAds.Api.AdSize.Leaderboard;
                 default:
                     return GoogleMobileAds.Api.AdSize.Banner;
@@ -72,7 +82,9 @@ namespace KPlugin.AdMob
                 case AdPosition.TopRight:
                     return GoogleMobileAds.Api.AdPosition.TopRight;
                 case AdPosition.MidLeft:
+                    return GoogleMobileAds.Api.AdPosition.Center;
                 case AdPosition.MidCenter:
+                    return GoogleMobileAds.Api.AdPosition.Center;
                 case AdPosition.MidRight:
                     return GoogleMobileAds.Api.AdPosition.Center;
                 case AdPosition.BotLeft:
@@ -125,13 +137,12 @@ namespace KPlugin.AdMob
                 case AdSize.Standard:
                     return new Vector2(320, 50);
                 case AdSize.Large:
-                    return new Vector2(320, 100);
-                case AdSize.Medium:
                     return new Vector2(300, 250);
+                case AdSize.Medium:
+                    return new Vector2(468, 60);
                 case AdSize.FullSize:
-                    return new Vector2(720, 90);
                 case AdSize.Leaderboard:
-                    return new Vector2(320, 50);
+                    return new Vector2(728, 90);
                 case AdSize.Smart:
                     Vector2 screenSize = AdMob_GetScreen();
                     float width = screenSize.x,
@@ -164,7 +175,7 @@ namespace KPlugin.AdMob
                 case AdPosition.MidCenter:
                     return new Vector2((screenSize.x - bannerSize.x) / 2, (screenSize.y - bannerSize.y) / 2);
                 case AdPosition.MidRight:
-                    return new Vector2((screenSize.x - bannerSize.x) / 2, (screenSize.y - bannerSize.y) / 2);
+                    return new Vector2(screenSize.x - bannerSize.x, (screenSize.y - bannerSize.y) / 2);
                 //
                 case AdPosition.BotLeft:
                     return new Vector2(0, screenSize.y - bannerSize.y);

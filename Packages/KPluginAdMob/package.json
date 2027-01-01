@@ -20,6 +20,7 @@
     "url": "https://www.facebook.com/Hung.FollowMe"
   },
   "dependencies": {
-    "com.kem.ktool": "1.0.10"
+    "com.kem.ktool": "1.0.10",
+    "com.google.ads.mobile": "11.8.0"
   }
 }

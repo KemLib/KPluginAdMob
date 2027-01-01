@@ -25,7 +25,7 @@ namespace KPlugin.AdMob.Example
 
         private AdMobManager manager => AdMobManager.Instance;
         public bool IsShow => gameObject.activeSelf;
-        public int Count => dropdownAd.options.Count;
+        public int Count => dropdownAd == null ? 0 : dropdownAd.options.Count;
         public AdMobBanner SelectAd => selectAd;
         #endregion
 
@@ -38,6 +38,8 @@ namespace KPlugin.AdMob.Example
         {
             this.panelLog = panelLog;
             //
+            if (dropdownAd == null)
+                return;
             if (manager == null || manager.Banner_Count() == 0)
             {
                 dropdownAd.options.Clear();
@@ -49,6 +51,8 @@ namespace KPlugin.AdMob.Example
             for (int i = 0; i < count; i++)
             {
                 AdMobBanner ad = manager.Banner_Get(i);
+                if (ad == null)
+                    continue;
                 dropdownAd.options.Add(new TMP_Dropdown.OptionData(ad.Name));
             }
             dropdownAd.value = 0;
@@ -60,11 +64,13 @@ namespace KPlugin.AdMob.Example
             //
             if (Count == 0)
             {
-                panelLog.AddLog(ERROR_ADD_EMPTY);
+                if (panelLog != null)
+                    panelLog.AddLog(ERROR_ADD_EMPTY);
                 return;
             }
             gameObject.SetActive(true);
-            OnSelectAd(dropdownAd.value);
+            if (dropdownAd != null)
+                OnSelectAd(dropdownAd.value);
         }
         public void Hide()
         {
@@ -81,29 +87,32 @@ namespace KPlugin.AdMob.Example
         public void OnSelectAd(int value)
         {
             SelectAd_EventUnRegister();
-            selectAd = manager.Banner_Get(value);
+            selectAd = manager == null ? null : manager.Banner_Get(value);
             SelectAd_EventRegister();
         }
         public void OnClick_Load()
         {
-            if (!IsShow)
+            if (!IsShow || SelectAd == null)
                 return;
             //
             if (SelectAd.IsLoaded)
-                panelLog.AddLog(ERROR_AD_IS_LOADED);
+            {
+                if (panelLog != null)
+                    panelLog.AddLog(ERROR_AD_IS_LOADED);
+            }
             else
                 SelectAd.Load();
         }
         public void OnClick_Show()
         {
-            if (!IsShow)
+            if (!IsShow || SelectAd == null)
                 return;
             //
             SelectAd.Show();
         }
         public void OnClick_Hide()
         {
-            if (!IsShow)
+            if (!IsShow || SelectAd == null)
                 return;
             //
             SelectAd.Hide();
@@ -139,31 +148,31 @@ namespace KPlugin.AdMob.Example
         }
         private void SelectAd_OnAdLoaded(AdBase adSource, bool isSuccess)
         {
-            panelLog.AddLog(string.Format(AD_EVENT_LOADED, isSuccess));
+            panelLog?.AddLog(string.Format(AD_EVENT_LOADED, isSuccess));
         }
         private void SelectAd_OnAdDisplayed(AdBase adSource, bool isSuccess, string placement)
         {
-            panelLog.AddLog(string.Format(AD_EVENT_DISPLAYED, isSuccess));
+            panelLog?.AddLog(string.Format(AD_EVENT_DISPLAYED, isSuccess));
         }
         private void SelectAd_OnAdClicked(AdBase adSource, string placement)
         {
-            panelLog.AddLog(AD_EVENT_CLICKED);
+            panelLog?.AddLog(AD_EVENT_CLICKED);
         }
         private void SelectAd_OnAdHidden(AdBase adSource, string placement)
         {
-            panelLog.AddLog(AD_EVENT_HIDDEN);
+            panelLog?.AddLog(AD_EVENT_HIDDEN);
         }
         private void SelectAd_OnAdRevenuePaid(AdBase adSource, AdRevenuePaid revenuePaid, string placement)
         {
-            panelLog.AddLog(string.Format(AD_EVENT_REVENUE_PAID, revenuePaid.Value, revenuePaid.Currency));
+            panelLog?.AddLog(string.Format(AD_EVENT_REVENUE_PAID, revenuePaid.Value, revenuePaid.Currency));
         }
         private void SelectAd_OnAdExpanded(AdBase adSource, bool isExpanded, string placement)
         {
-            panelLog.AddLog(string.Format(AD_EVENT_EXPANDED, isExpanded));
+            panelLog?.AddLog(string.Format(AD_EVENT_EXPANDED, isExpanded));
         }
         private void SelectAd_OnAdDestroy(AdBase adSource)
         {
-            panelLog.AddLog(AD_EVENT_DESTROY);
+            panelLog?.AddLog(AD_EVENT_DESTROY);
         }
         #endregion
     }

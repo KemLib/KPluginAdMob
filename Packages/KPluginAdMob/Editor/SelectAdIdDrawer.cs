@@ -24,6 +24,11 @@ namespace KPlugin.AdMob.Editor
             if (fieldInfo.FieldType == typeof(int) || fieldInfo.FieldType == typeof(int[]))
             {
                 string[] adIds = GetAdIds();
+                if (adIds.Length == 0)
+                {
+                    EditorGUI.LabelField(position, label, new GUIContent("No Ad Id"));
+                    return;
+                }
                 int index = property.intValue;
                 if (index < 0)
                 {
@@ -53,7 +58,10 @@ namespace KPlugin.AdMob.Editor
             int count = adMobSetting.Ad_Count(adIdAttribute.Type);
             string[] adIds = new string[count];
             for (int i = 0; i < count; i++)
-                adIds[i] = adMobSetting.Ad_Get(adIdAttribute.Type, i).AdID;
+            {
+                AdMobSettingAdId settingAdId = adMobSetting.Ad_Get(adIdAttribute.Type, i);
+                adIds[i] = settingAdId == null ? string.Empty : settingAdId.AdID;
+            }
             return adIds;
         }
         #endregion

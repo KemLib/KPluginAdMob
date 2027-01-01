@@ -23,6 +23,8 @@ namespace KPlugin.AdMob.Example
         }
         public void AddLog(string log)
         {
+            if (txtLog == null)
+                return;
             txtLog.text += string.Format(LOG_FORMAT, log);
         }
         #endregion
@@ -30,6 +32,8 @@ namespace KPlugin.AdMob.Example
         #region Ui Event
         public void OnClick_Clear()
         {
+            if (txtLog == null)
+                return;
             txtLog.text = string.Empty;
         }
         #endregion
