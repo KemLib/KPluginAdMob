@@ -50,10 +50,56 @@ namespace KPlugin.AdMob
         #endregion
 
         #region Unity Event
+        private void OnApplicationQuit()
+        {
+            if (Instance != null && Instance.GetEntityId() == GetEntityId())
+                Ad_ReleaseAndCleanupEditorPlaceholder();
+        }
         private void OnDestroy()
         {
             if (Instance != null && Instance.GetEntityId() == GetEntityId())
+            {
+                Ad_ReleaseAndCleanupEditorPlaceholder();
                 Instance = null;
+            }
+        }
+        private void Ad_ReleaseAndCleanupEditorPlaceholder()
+        {
+#if UNITY_EDITOR
+            // GMA placeholder Destroy() recreates AdBehaviour when the helper is already gone.
+            // Release native ads first, then remove the helper so scene close stays clean.
+            Ad_DestroyAll();
+            Ad_CleanupEditorPlaceholder();
+#endif
+        }
+        private void Ad_DestroyAll()
+        {
+            Ad_DestroyArray(adAppOpens);
+            Ad_DestroyArray(adBanners);
+            Ad_DestroyArray(adInterstitials);
+            Ad_DestroyArray(adRewardeds);
+        }
+        private static void Ad_DestroyArray(KTool.Advertisement.AdBase[] ads)
+        {
+            if (ads == null)
+                return;
+            for (int i = 0; i < ads.Length; i++)
+            {
+                if (ads[i] != null)
+                    ads[i].Destroy();
+            }
+        }
+        private static void Ad_CleanupEditorPlaceholder()
+        {
+#if UNITY_EDITOR
+            GameObject[] objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+            for (int i = 0; i < objects.Length; i++)
+            {
+                GameObject go = objects[i];
+                if (go != null && go.name == "AdBehaviour")
+                    Object.DestroyImmediate(go);
+            }
+#endif
         }
         #endregion
 
