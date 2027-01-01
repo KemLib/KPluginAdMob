@@ -1,6 +1,6 @@
 ﻿using KTool.Attribute;
-using KTool.Init;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace KPlugin.AdMob.Example
 {
@@ -18,7 +18,7 @@ namespace KPlugin.AdMob.Example
         #region Methods
         public void NextScene()
         {
-            InitManager.Instance.LoadScene(sceneName);
+            SceneManager.LoadScene(sceneName);
         }
         #endregion
     }

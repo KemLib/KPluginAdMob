@@ -48,6 +48,14 @@ namespace KPlugin.AdMob
         private bool CanRequestAds => ConsentInformation.CanRequestAds();
         #endregion
 
+        #region Unity Event
+        private void OnDestroy()
+        {
+            if (Instance != null && Instance.GetEntityId() == GetEntityId())
+                Instance = null;
+        }
+        #endregion
+
         #region Init
         public IInitTracking InitBegin()
         {
@@ -55,16 +63,23 @@ namespace KPlugin.AdMob
             {
                 Instance = this;
                 DontDestroyOnLoad(gameObject);
-                //
-                if (initTracking == null)
-                {
-                    initTracking = new InitTrackingSource(initIndispensable);
-                    AdMob_Init();
-                }
-                return initTracking;
+                return AdMob_Init();
+            }
+            if (Instance.GetEntityId() != GetEntityId())
+            {
+                Destroy(gameObject);
+                if (Instance.isInit)
+                    return IInitTracking.Success;
+                if (Instance.initTracking != null)
+                    return Instance.initTracking;
+                return IInitTracking.Success;
             }
             //
-            return IInitTracking.Success;
+            if (isInit)
+                return IInitTracking.Success;
+            if (initTracking != null)
+                return initTracking;
+            return AdMob_Init();
         }
 
         public void InitEnd()
@@ -78,11 +93,14 @@ namespace KPlugin.AdMob
         {
             return Instance != null && Instance.IsInit;
         }
-        private void AdMob_Init()
+        private IInitTracking AdMob_Init()
         {
-            if (IsInit || isIniting || isConsent)
-                return;
+            if (isInit)
+                return IInitTracking.Success;
+            if ((isIniting || isConsent) && initTracking != null)
+                return initTracking;
             //
+            initTracking = new InitTrackingSource(initIndispensable);
             MobileAds.SetiOSAppPauseOnBackground(true);
             AdMob_RequestTestDevice();
             //
@@ -93,6 +111,7 @@ namespace KPlugin.AdMob
             }
             // Ensures that privacy and consent information is up to date.
             Consent_Init();
+            return initTracking;
         }
         private void AdMob_OnInitComplete(InitializationStatus initStatus)
         {
@@ -101,11 +120,14 @@ namespace KPlugin.AdMob
             //
             isInit = true;
             isIniting = false;
-            initTracking.CompleteSuccess();
+            if (initTracking != null)
+                initTracking.CompleteSuccess();
             initTracking = null;
         }
         private void AdMob_RequestTestDevice()
         {
+            if (testDeviceIds == null)
+                return;
             List<string> ids = new List<string>();
             foreach (string deviceId in testDeviceIds)
             {
@@ -192,11 +214,13 @@ namespace KPlugin.AdMob
                 return;
             if (CanRequestAds)
             {
+                isIniting = true;
                 MobileAds.Initialize(AdMob_OnInitComplete);
             }
             else
             {
-                initTracking.CompleteFail();
+                if (initTracking != null)
+                    initTracking.CompleteFail();
                 initTracking = null;
             }
         }
@@ -205,18 +229,20 @@ namespace KPlugin.AdMob
         #region AppOpen
         public int AppOpen_Count()
         {
-            return adAppOpens.Length;
+            return adAppOpens == null ? 0 : adAppOpens.Length;
         }
         public AdMobAppOpen AppOpen_Get(int index)
         {
-            if (index < 0 || index >= adAppOpens.Length)
+            if (adAppOpens == null || index < 0 || index >= adAppOpens.Length)
                 return null;
             return adAppOpens[index];
         }
         public AdMobAppOpen AppOpen_Get(string adName)
         {
+            if (adAppOpens == null)
+                return null;
             foreach (var ad in adAppOpens)
-                if (ad.Name == adName)
+                if (ad != null && ad.Name == adName)
                     return ad;
             return null;
         }
@@ -225,18 +251,20 @@ namespace KPlugin.AdMob
         #region Banner
         public int Banner_Count()
         {
-            return adBanners.Length;
+            return adBanners == null ? 0 : adBanners.Length;
         }
         public AdMobBanner Banner_Get(int index)
         {
-            if (index < 0 || index >= adBanners.Length)
+            if (adBanners == null || index < 0 || index >= adBanners.Length)
                 return null;
             return adBanners[index];
         }
         public AdMobBanner Banner_Get(string adName)
         {
+            if (adBanners == null)
+                return null;
             foreach (var ad in adBanners)
-                if (ad.Name == adName)
+                if (ad != null && ad.Name == adName)
                     return ad;
             return null;
         }
@@ -245,18 +273,20 @@ namespace KPlugin.AdMob
         #region Interstitial
         public int Interstitial_Count()
         {
-            return adInterstitials.Length;
+            return adInterstitials == null ? 0 : adInterstitials.Length;
         }
         public AdMobInterstitial Interstitial_Get(int index)
         {
-            if (index < 0 || index >= adInterstitials.Length)
+            if (adInterstitials == null || index < 0 || index >= adInterstitials.Length)
                 return null;
             return adInterstitials[index];
         }
         public AdMobInterstitial Interstitial_Get(string adName)
         {
+            if (adInterstitials == null)
+                return null;
             foreach (var ad in adInterstitials)
-                if (ad.Name == adName)
+                if (ad != null && ad.Name == adName)
                     return ad;
             return null;
         }
@@ -265,18 +295,20 @@ namespace KPlugin.AdMob
         #region Rewarded
         public int Rewarded_Count()
         {
-            return adRewardeds.Length;
+            return adRewardeds == null ? 0 : adRewardeds.Length;
         }
         public AdMobRewarded Rewarded_Get(int index)
         {
-            if (index < 0 || index >= adRewardeds.Length)
+            if (adRewardeds == null || index < 0 || index >= adRewardeds.Length)
                 return null;
             return adRewardeds[index];
         }
         public AdMobRewarded Rewarded_Get(string adName)
         {
+            if (adRewardeds == null)
+                return null;
             foreach (var ad in adRewardeds)
-                if (ad.Name == adName)
+                if (ad != null && ad.Name == adName)
                     return ad;
             return null;
         }

@@ -1,3 +1,4 @@
+using KTool.Init;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -48,6 +49,7 @@ namespace KPlugin.AdMob.Example
             {
                 Instance = this;
                 DontDestroyOnLoad(gameObject);
+                EnsureProgressImage();
                 return;
             }
             //
@@ -55,13 +57,50 @@ namespace KPlugin.AdMob.Example
         }
         private void OnDestroy()
         {
-            if (Instance != null && Instance.GetInstanceID() == GetInstanceID())
+            if (Instance != null && Instance.GetEntityId() == GetEntityId())
                 Instance = null;
+        }
+        private void LateUpdate()
+        {
+            Init_Update();
         }
         #endregion
 
         #region Method
-
+        private void EnsureProgressImage()
+        {
+            if (imtProgress == null)
+                return;
+            //
+            if (imtProgress.sprite == null)
+            {
+                Texture2D texture = Texture2D.whiteTexture;
+                imtProgress.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+            imtProgress.type = Image.Type.Filled;
+            imtProgress.fillMethod = Image.FillMethod.Horizontal;
+            imtProgress.fillOrigin = (int)Image.OriginHorizontal.Left;
+        }
+        private void Init_Update()
+        {
+            InitManager initManager = InitManager.Instance;
+            if (initManager == null)
+                return;
+            //
+            if (initManager.IsInitializing)
+            {
+                if (!IsShow)
+                    Show();
+                Progress = initManager.Progress;
+                TaskName = "Init";
+                return;
+            }
+            //
+            if (!IsShow)
+                return;
+            Progress = initManager.Progress;
+            Hide();
+        }
         #endregion
 
         #region Init

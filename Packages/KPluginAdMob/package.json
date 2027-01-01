@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "displayName": "KPluginAdMob",
   "description": "KPlugin Google AdMob",
+  "unity": "6000.6",
   "documentationUrl": "https://github.com/KemLib/KPluginAdMob/blob/main/README.md",
   "changelogUrl": "https://github.com/KemLib/KPluginAdMob/blob/main/CHANGELOG.md",
   "licensesUrl": "https://github.com/KemLib/KPluginAdMob/blob/main/LICENSE.md",
@@ -17,5 +18,8 @@
     "name": "Nguyen Van Hung",
     "email": "nvhung.world@google.com",
     "url": "https://www.facebook.com/Hung.FollowMe"
+  },
+  "dependencies": {
+    "com.kem.ktool": "1.0.10"
   }
 }

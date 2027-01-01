@@ -80,7 +80,7 @@ namespace KPlugin.AdMob
         #region Methods Unity
         private void OnDestroy()
         {
-            if (instance != null && instance.GetInstanceID() == GetInstanceID())
+            if (instance != null && instance.GetEntityId() == GetEntityId())
                 instance = null;
             Destroy();
         }
@@ -89,8 +89,12 @@ namespace KPlugin.AdMob
         #region Init
         public IInitTracking InitBegin()
         {
-            if (IsDestroy || isInit || initTrackingSource != null)
+            if (IsDestroy)
                 return IInitTracking.Fail;
+            if (initTrackingSource != null)
+                return initTrackingSource;
+            if (IsLoaded)
+                return IInitTracking.Success;
             //
             initTrackingSource = new InitTrackingSource(initIndispensable);
             OnAdLoaded += Init_OnAdLoaded;
@@ -104,10 +108,13 @@ namespace KPlugin.AdMob
         private void Init_OnAdLoaded(AdBase source, bool isSuccess)
         {
             OnAdLoaded -= Init_OnAdLoaded;
-            if (isSuccess)
-                initTrackingSource.CompleteSuccess();
-            else
-                initTrackingSource.CompleteFail();
+            if (initTrackingSource != null)
+            {
+                if (isSuccess)
+                    initTrackingSource.CompleteSuccess();
+                else
+                    initTrackingSource.CompleteFail();
+            }
             initTrackingSource = null;
         }
         #endregion
